@@ -106,7 +106,7 @@ $Version = Get-LatestVersion
 Write-ColorOutput "Latest version: $Version" "Green"
 
 # Construct download URL
-$FileName = "${FileName}.zip"
+$FileName = "mcp-cli-ent-windows-$Architecture-$Version.zip"
 $DownloadUrl = "https://github.com/EstebanForge/mcp-cli-ent/releases/download/$Version/$FileName"
 
 # Download the binary
@@ -140,7 +140,7 @@ catch {
     Remove-Item $TempPath -Force -ErrorAction SilentlyContinue
     exit 1
 }
-$BinaryName = "$FileName" -replace '\.zip$', ''
+$BinaryName = "mcp-cli-ent-windows-$Architecture.exe"
 $ExtractedPath = Join-Path $ExtractDir $BinaryName
 if (-not (Test-Path $ExtractedPath)) {
     $ExtractedPath = Join-Path $ExtractDir "mcp-cli-ent.exe"

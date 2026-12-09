@@ -69,8 +69,10 @@ fi
 	&& zip -q -X mcp-cli-ent-linux-amd64.zip -j linux-amd64/mcp-cli-ent \
 	&& zip -q -X mcp-cli-ent-linux-arm64.zip -j linux-arm64/mcp-cli-ent \
 	&& rm -rf linux-amd64 linux-arm64 \
-	&& zip -q -X mcp-cli-ent-windows-amd64.zip mcp-cli-ent-windows-amd64.exe \
-	&& zip -q -X mcp-cli-ent-windows-arm64.zip mcp-cli-ent-windows-arm64.exe)
+	&& zip -q -X "mcp-cli-ent-linux-amd64-${VERSION}.zip" mcp-cli-ent-linux-amd64 \
+	&& zip -q -X "mcp-cli-ent-linux-arm64-${VERSION}.zip" mcp-cli-ent-linux-arm64 \
+	&& zip -q -X "mcp-cli-ent-windows-amd64-${VERSION}.zip" mcp-cli-ent-windows-amd64.exe \
+	&& zip -q -X "mcp-cli-ent-windows-arm64-${VERSION}.zip" mcp-cli-ent-windows-arm64.exe)
 
 echo "submitting ${DIST_DIR}/mcp-cli-ent-macos-universal.zip to Apple notary"
 submitted=0

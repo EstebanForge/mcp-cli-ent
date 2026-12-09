@@ -145,7 +145,7 @@ install_mcp_cli() {
     local version
     version="$(get_latest_version)"
 
-    local filename="mcp-cli-ent-${platform}.zip"
+    local filename="mcp-cli-ent-${platform}-${version}.zip"
 
     local download_url="https://github.com/EstebanForge/mcp-cli-ent/releases/download/${version}/${filename}"
 

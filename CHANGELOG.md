@@ -8,7 +8,7 @@ All notable changes to MCP CLI-Ent will be documented in this file.
 ### Changed
 
 - macOS release binaries are Developer ID signed and notarized (identifier `xyz.actitud.mcp-cli-ent`), so Gatekeeper opens downloads with no right-click override.
-- Release assets are zip archives now: `mcp-cli-ent-macos-universal.zip` (the Apple-notary-submitted artifact), versioned per-arch darwin zips, and unversioned linux and windows zips. The bare-binary release assets are gone; `scripts/install.sh`, `scripts/install.ps1`, and the Homebrew formula moved to the new layout.
+- Release assets are zip archives now: `mcp-cli-ent-macos-universal.zip` (the Apple-notary-submitted artifact), versioned per-arch darwin, linux, and windows zips for the installers, and unversioned linux zips for Homebrew. The bare-binary release assets are gone; `scripts/install.sh`, `scripts/install.ps1`, and the Homebrew formula moved to the new layout.
 - Releases build on the dev machine: `just release-darwin` cross-builds, signs, and notarizes. The dispatch-only workflow stays as a fallback and packages the same zip layout.
 
 <!-- RELEASE:END 1.5.1 -->
