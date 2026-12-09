@@ -580,3 +580,12 @@ This tool follows the principle of **intelligent context management** for AI age
 - **Professional Implementation**: Enterprise-grade build system and distribution
 
 The name "CLI-Ent" reflects this philosophy: a CLI tool that acts as a wise, deliberate guardian of the agent's context environment, now with enhanced capabilities for persistent browser automation workflows.
+
+## macOS Signing & Notarization (local release pipeline)
+
+- Release layout: zips only. `mcp-cli-ent-macos-universal.zip` is the Apple-notary-submitted artifact and ships byte-identical; `mcp-cli-ent-darwin-{arm64,amd64}-<VERSION>.zip` and `mcp-cli-ent-linux-{amd64,arm64}-<VERSION>.zip` are the installer-facing versioned zips; `mcp-cli-ent-linux-{amd64,arm64}.zip` are the unversioned Homebrew-facing zips and carry the plain `mcp-cli-ent` binary name. `checksums.txt` regenerates after notarization.
+- Keys live in the shared folder `~/Dev/Sign-Keys-Certs/xyz-actitud/` (`developer-id-application.p12`, `p12-password`, `asc-api-key.json`), never in the repo; every personal CLI repo signs from this folder. Signing identifier is `xyz.actitud.mcp-cli-ent`, team `CHA7PJT9X2`; cert expires 2028-01-07.
+- Windows ships unversioned `mcp-cli-ent-windows-{amd64,arm64}-<VERSION>.zip` (installer-facing; the archive carries the `.exe`). `just ci` pins golangci-lint to the installed version; bump the pin when upgrading the tool.
+- Local flow: `just release-darwin` (cross-build, Developer ID sign the slices, lipo merge + re-sign, package zips, notary submit/wait/verdict, checksums). Publish with `gh release create <tag> dist/*.zip dist/checksums.txt --generate-notes`, then dispatch the tap bot with `-f ext=zip`.
+- rcodesign traps: the p12 must be the `-legacy` export; `--p12-password-file` reads raw bytes with no trailing newline; lipo invalidates slice signatures so the merged fat gets re-signed; notary verdicts print lowercase (`accepted`) and `notary-list` flakes on the same network path as the submit call, so the script falls back to the `notary-log` JSON verdict.
+- Mac-side verification (ATTD-ZenX): `scp` the universal zip, unzip, `xattr -w com.apple.quarantine mcp-cli-ent`, then `spctl -a -t exec -vv ./mcp-cli-ent` must say `accepted` with `source=Notarized Developer ID`. Bare executables cannot be stapled; Gatekeeper validates online.
