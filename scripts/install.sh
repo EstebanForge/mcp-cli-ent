@@ -145,10 +145,7 @@ install_mcp_cli() {
     local version
     version="$(get_latest_version)"
 
-    local filename="mcp-cli-ent-${platform}"
-    if [[ "$platform" == *"windows"* ]]; then
-        filename="${filename}.exe"
-    fi
+    local filename="mcp-cli-ent-${platform}.zip"
 
     local download_url="https://github.com/EstebanForge/mcp-cli-ent/releases/download/${version}/${filename}"
 
@@ -250,18 +247,36 @@ install_mcp_cli() {
         error "Neither curl nor wget found. Please install one of them."
     fi
 
+    # Extract the binary from the zip archive
+    local temp_dir="${TMPDIR:-/tmp}/mcp-cli-ent-install-$$"
+    mkdir -p "$temp_dir"
+    if ! unzip -q "$temp_file" -d "$temp_dir"; then
+        rm -rf "$temp_dir"
+        error "Failed to extract MCP CLI archive"
+    fi
+
+    local bin_name="mcp-cli-ent-${platform}"
+    if [[ "$platform" == *"windows"* ]]; then
+        bin_name="${bin_name}.exe"
+    fi
+    local extracted="$temp_dir/$bin_name"
+    if [[ ! -f "$extracted" && -f "$temp_dir/mcp-cli-ent" ]]; then
+        extracted="$temp_dir/mcp-cli-ent"
+    fi
+    if [[ ! -f "$extracted" ]]; then
+        rm -rf "$temp_dir"
+        error "Binary ${bin_name} not found in archive"
+    fi
+
     # Make binary executable (Unix systems)
     if [[ "$platform" != *"windows"* ]]; then
-        chmod +x "$temp_file"
+        chmod +x "$extracted"
     fi
 
     # Install the binary
     info "Installing MCP CLI-ENT..."
-    if [[ "$platform" != *"windows"* ]]; then
-        mv "$temp_file" "$binary_path"
-    else
-        mv "$temp_file" "$binary_path"
-    fi
+    mv "$extracted" "$binary_path"
+    rm -rf "$temp_dir" "$temp_file"
 
     # Test installation
     if ! "$binary_path" --version >/dev/null 2>&1; then

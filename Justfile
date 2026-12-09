@@ -27,3 +27,18 @@ check:
 
 # Local CI verification gate
 ci: check
+
+# Cross-build all release binaries into dist/ (uses Makefile release targets)
+release-build:
+    ./scripts/build-release.sh
+
+# Sign darwin release binaries in dist/ (Developer ID; DIST_DIR=... just release-sign)
+release-sign:
+    ./scripts/sign-release.sh
+
+# Notarize the universal zip and regenerate checksums (DIST_DIR=... just notarize-release)
+notarize-release:
+    ./scripts/notarize-release.sh
+
+# Full local darwin release pipeline: cross-build, sign, notarize
+release-darwin: release-build release-sign notarize-release

@@ -83,7 +83,7 @@ jobs:
       - name: Run linter
         uses: golangci/golangci-lint-action@v9
         with:
-          version: v2.10.1
+          version: v2.15.0
           args: --timeout=5m
 
       - name: Check config sync
@@ -93,15 +93,6 @@ jobs:
         run: |
           make release-all
           ls -la dist/
-
-      - name: Optional release signing and notarization
-        env:
-          RELEASE_SIGN: ${{ vars.RELEASE_SIGN }}
-          RELEASE_NOTARIZE: ${{ vars.RELEASE_NOTARIZE }}
-          SIGN_IDENTITY: ${{ secrets.APPLE_SIGN_IDENTITY }}
-        run: |
-          make release-sign
-          make notarize-release
 
       - name: Create macOS Universal Binary
         run: |
@@ -119,7 +110,7 @@ jobs:
 
           llvm-lipo -create -output dist/mcp-cli-ent dist/mcp-cli-ent-darwin-amd64 dist/mcp-cli-ent-darwin-arm64
           file dist/mcp-cli-ent
-          tar -czf dist/mcp-cli-ent-macos-universal.tar.gz -C dist mcp-cli-ent
+          zip -q -X dist/mcp-cli-ent-macos-universal.zip -j dist/mcp-cli-ent
           rm dist/mcp-cli-ent
 
       - name: Prepare Linux Artifacts
@@ -127,21 +118,21 @@ jobs:
           mkdir -p dist/linux-amd64 dist/linux-arm64
           cp dist/mcp-cli-ent-linux-amd64 dist/linux-amd64/mcp-cli-ent
           cp dist/mcp-cli-ent-linux-arm64 dist/linux-arm64/mcp-cli-ent
-          tar -czf dist/mcp-cli-ent-linux-amd64.tar.gz -C dist/linux-amd64 mcp-cli-ent
-          tar -czf dist/mcp-cli-ent-linux-arm64.tar.gz -C dist/linux-arm64 mcp-cli-ent
+          zip -q -X dist/mcp-cli-ent-linux-amd64.zip -j dist/linux-amd64/mcp-cli-ent
+          zip -q -X dist/mcp-cli-ent-linux-arm64.zip -j dist/linux-arm64/mcp-cli-ent
           rm -rf dist/linux-amd64 dist/linux-arm64
 
-      - name: Validate Homebrew Tarballs
+      - name: Validate Homebrew Archives
         run: |
           set -e
           archives=(
-            "dist/mcp-cli-ent-macos-universal.tar.gz"
-            "dist/mcp-cli-ent-linux-amd64.tar.gz"
-            "dist/mcp-cli-ent-linux-arm64.tar.gz"
+            "dist/mcp-cli-ent-macos-universal.zip"
+            "dist/mcp-cli-ent-linux-amd64.zip"
+            "dist/mcp-cli-ent-linux-arm64.zip"
           )
 
           for archive in "${archives[@]}"; do
-            if ! tar -tzf "${archive}" | grep -qx "mcp-cli-ent"; then
+            if ! unzip -l "${archive}" | grep -qx "mcp-cli-ent"; then
               echo "Error: ${archive} must contain mcp-cli-ent at archive root"
               exit 1
             fi
@@ -151,30 +142,26 @@ jobs:
         run: |
           cd dist
           sha256sum \
-            mcp-cli-ent-linux-amd64 \
-            mcp-cli-ent-linux-arm64 \
-            mcp-cli-ent-darwin-amd64 \
-            mcp-cli-ent-darwin-arm64 \
-            mcp-cli-ent-windows-amd64.exe \
-            mcp-cli-ent-windows-arm64.exe \
-            mcp-cli-ent-macos-universal.tar.gz \
-            mcp-cli-ent-linux-amd64.tar.gz \
-            mcp-cli-ent-linux-arm64.tar.gz \
+            mcp-cli-ent-darwin-arm64-${{ env.VERSION }}.zip \
+            mcp-cli-ent-darwin-amd64-${{ env.VERSION }}.zip \
+            mcp-cli-ent-macos-universal.zip \
+            mcp-cli-ent-linux-amd64.zip \
+            mcp-cli-ent-linux-arm64.zip \
+            mcp-cli-ent-windows-amd64.zip \
+            mcp-cli-ent-windows-arm64.zip \
             > checksums.txt
 
       - name: Verify release outputs
         run: |
           set -e
           expected_files=(
-            "dist/mcp-cli-ent-linux-amd64"
-            "dist/mcp-cli-ent-linux-arm64"
-            "dist/mcp-cli-ent-darwin-amd64"
-            "dist/mcp-cli-ent-darwin-arm64"
-            "dist/mcp-cli-ent-windows-amd64.exe"
-            "dist/mcp-cli-ent-windows-arm64.exe"
-            "dist/mcp-cli-ent-macos-universal.tar.gz"
-            "dist/mcp-cli-ent-linux-amd64.tar.gz"
-            "dist/mcp-cli-ent-linux-arm64.tar.gz"
+            "dist/mcp-cli-ent-darwin-arm64-${{ env.VERSION }}.zip"
+            "dist/mcp-cli-ent-darwin-amd64-${{ env.VERSION }}.zip"
+            "dist/mcp-cli-ent-macos-universal.zip"
+            "dist/mcp-cli-ent-linux-amd64.zip"
+            "dist/mcp-cli-ent-linux-arm64.zip"
+            "dist/mcp-cli-ent-windows-amd64.zip"
+            "dist/mcp-cli-ent-windows-arm64.zip"
             "dist/checksums.txt"
           )
 
@@ -227,15 +214,13 @@ jobs:
           draft: false
           prerelease: ${{ steps.resolve_version.outputs.is_prerelease == 'true' }}
           files: |
-            dist/mcp-cli-ent-linux-amd64
-            dist/mcp-cli-ent-linux-arm64
-            dist/mcp-cli-ent-darwin-amd64
-            dist/mcp-cli-ent-darwin-arm64
-            dist/mcp-cli-ent-windows-amd64.exe
-            dist/mcp-cli-ent-windows-arm64.exe
-            dist/mcp-cli-ent-macos-universal.tar.gz
-            dist/mcp-cli-ent-linux-amd64.tar.gz
-            dist/mcp-cli-ent-linux-arm64.tar.gz
+            dist/mcp-cli-ent-darwin-arm64-${{ env.VERSION }}.zip
+            dist/mcp-cli-ent-darwin-amd64-${{ env.VERSION }}.zip
+            dist/mcp-cli-ent-macos-universal.zip
+            dist/mcp-cli-ent-linux-amd64.zip
+            dist/mcp-cli-ent-linux-arm64.zip
+            dist/mcp-cli-ent-windows-amd64.zip
+            dist/mcp-cli-ent-windows-arm64.zip
             dist/checksums.txt
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -269,6 +254,7 @@ jobs:
               inputs: {
                 formula: 'mcp-cli-ent',
                 tag: '${{ needs.release.outputs.version }}',
-                repository: '${{ github.repository }}'
+                repository: '${{ github.repository }}',
+                ext: 'zip'
               }
             })

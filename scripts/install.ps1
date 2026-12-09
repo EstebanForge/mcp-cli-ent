@@ -106,6 +106,7 @@ $Version = Get-LatestVersion
 Write-ColorOutput "Latest version: $Version" "Green"
 
 # Construct download URL
+$FileName = "${FileName}.zip"
 $DownloadUrl = "https://github.com/EstebanForge/mcp-cli-ent/releases/download/$Version/$FileName"
 
 # Download the binary
@@ -126,10 +127,35 @@ catch {
     exit 1
 }
 
+# Extract the binary from the zip archive
+$ExtractDir = Join-Path $env:TEMP "mcp-cli-ent-install"
+if (Test-Path $ExtractDir) {
+    Remove-Item $ExtractDir -Recurse -Force
+}
+try {
+    Expand-Archive -Path $TempPath -DestinationPath $ExtractDir -Force
+}
+catch {
+    Write-ColorOutput "Failed to extract MCP CLI archive: $_" "Red"
+    Remove-Item $TempPath -Force -ErrorAction SilentlyContinue
+    exit 1
+}
+$BinaryName = "$FileName" -replace '\.zip$', ''
+$ExtractedPath = Join-Path $ExtractDir $BinaryName
+if (-not (Test-Path $ExtractedPath)) {
+    $ExtractedPath = Join-Path $ExtractDir "mcp-cli-ent.exe"
+}
+if (-not (Test-Path $ExtractedPath)) {
+    Write-ColorOutput "Binary not found in archive" "Red"
+    exit 1
+}
+
 # Install the binary
 Write-ColorOutput "Installing MCP CLI to: $InstallDir" "Cyan"
 try {
-    Move-Item -Path $TempPath -Destination $BinaryPath -Force
+    Move-Item -Path $ExtractedPath -Destination $BinaryPath -Force
+    Remove-Item $ExtractDir -Recurse -Force -ErrorAction SilentlyContinue
+    Remove-Item $TempPath -Force -ErrorAction SilentlyContinue
     Write-ColorOutput "Installation completed successfully!" "Green"
 }
 catch {
