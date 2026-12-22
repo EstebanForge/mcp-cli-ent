@@ -2,6 +2,24 @@
 
 All notable changes to MCP CLI-Ent will be documented in this file.
 
+<!-- RELEASE:START 1.6.0 -->
+## [1.6.0] - 2026-12-22
+
+### Added
+
+- `call` accepts `--out <file>` and `--out-dir <dir>` to save binary content blocks. Saved blocks replace `data`/`blob` with `savedTo` and `size`; `--out-dir` writes `content-<index><ext>` files.
+- `ToolResult` carries `structuredContent`; `call` JSON output always includes `isError`.
+
+### Changed
+
+- **Breaking:** `call` prints untruncated JSON by default and exits non-zero when `isError` is true or the call fails. Use `--human` for the terminal display.
+- JSON-mode failures in `call` write the structured error envelope to stdout.
+- `persistent: true` is documented as session reuse for any server, not only browsers.
+
+### Dependencies
+
+- Upgrade cobra to 1.10.2, viper to 1.21.0, and transitive modules to latest stable. The Go directive moves to 1.26.
+
 <!-- RELEASE:START 1.5.1 -->
 ## [1.5.1] - 2026-12-09
 
