@@ -58,7 +58,8 @@ var rootCmd = &cobra.Command{
 
 Use "mcp-cli-ent --help verbose" for detailed information.`,
 		version.Version),
-	Version: version.Version,
+	Version:       version.Version,
+	SilenceErrors: true,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		// If no command was specified, show help with available servers
 		if len(args) == 0 {

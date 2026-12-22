@@ -41,8 +41,9 @@ type Tool struct {
 
 // ToolResult represents the result of calling a tool
 type ToolResult struct {
-	Content []interface{} `json:"content,omitempty"`
-	IsError bool          `json:"isError,omitempty"`
+	Content           []interface{} `json:"content,omitempty"`
+	StructuredContent interface{}   `json:"structuredContent,omitempty"`
+	IsError           bool          `json:"isError"`
 }
 
 // Resource represents an MCP resource definition

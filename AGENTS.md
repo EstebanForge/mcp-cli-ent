@@ -3,7 +3,7 @@
 MCP CLI-Ent is a Go-based standalone CLI client for MCP (Model Context Protocol) servers. It enables interaction with MCP servers without loading them into Claude Code's context window, providing intelligent context management for AI agents.
 
 **Key Characteristics:**
-- **Language**: Go 1.21+
+- **Language**: Go 1.26+
 - **Purpose**: Standalone MCP server interaction with minimal context pollution and persistent daemon support
 - **Architecture**: Transport-agnostic JSON-RPC 2.0 implementation with cross-platform daemon service
 - **Compatibility**: Works with existing Claude Code/VSCode `mcp_servers.json` configurations
@@ -59,7 +59,7 @@ mcp-cli-ent/
 ## Development Environment Setup
 
 ### Prerequisites
-- Go 1.21 or later
+- Go 1.26 or later
 - Git
 - Make
 
@@ -315,7 +315,7 @@ func NewMCPClient(serverConfig config.ServerConfig) (mcp.MCPClient, error)
 - **Description Field**: Optional server descriptions displayed in `list-tools` for LLM context efficiency
 - Configuration validation with helpful error messages
 - Automatic first-run configuration initialization
-- **Persistent Flag Support**: Simple boolean to enable daemon-managed sessions
+- **Persistent Flag Support**: Simple boolean to enable a daemon-managed session for any server (not only browsers), avoiding a process spawn and handshake per call
 - **Chrome Isolation**: Automatic `--isolated` flag for browser profile conflict prevention
 - **Smart Defaults**: Browser automation servers configured for persistence by default
 - **Dual-Era Protocol (2026-07-28)**: The `protocolVersion` field (default `"auto"`) probes `server/discover` to detect whether a server speaks the modern stateless protocol or the legacy `initialize` handshake, then shapes each request accordingly. Pin a version (e.g. `"2025-11-25"`) to skip detection; legacy pins paired with `session.type: "stateless"` are rejected at load.
@@ -347,10 +347,10 @@ mcp-cli-ent list-tools
 mcp-cli-ent list-tools context7
 ```
 
-### `call-tool <server-name> <tool-name> [arguments]`
-Execute a specific tool with JSON arguments
+### `call <server-name> <tool-name> [arguments]`
+Execute a specific tool with JSON arguments. Prints untruncated JSON (`content`, `structuredContent`, `isError`) to stdout by default. Exits non-zero when `isError` is true or the call fails. `--human` switches to terminal display. `--out <file>` / `--out-dir <dir>` save binary content blocks and replace `data`/`blob` with `savedTo` and `size`.
 ```bash
-mcp-cli-ent call-tool context7 resolve-library-id '{"libraryName": "react"}'
+mcp-cli-ent call context7 resolve-library-id '{"libraryName": "react"}'
 ```
 
 ### `create-config [filename]`
@@ -473,7 +473,7 @@ sudo cp bin/mcp-cli-ent /usr/local/bin/
 - Examples: `feat(cli): add resource listing command`, `fix(http): handle timeout errors`
 
 ### Testing
-- No test files currently exist in the codebase
+- Go tests live next to the code (`internal/*/*_test.go`)
 - CI/CD pipeline expects `go test -v ./...` to pass
 - Coverage reports generated with `make test-coverage`
 

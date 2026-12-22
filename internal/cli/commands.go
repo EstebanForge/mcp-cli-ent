@@ -532,7 +532,7 @@ func runCallTool(cmd *cobra.Command, args []string) error {
 	if len(args) >= 3 {
 		// Parse arguments JSON
 		if err := json.Unmarshal([]byte(args[2]), &arguments); err != nil {
-			return fmt.Errorf("invalid JSON arguments: %w", err)
+			return callError("invalid_arguments", "invalid JSON arguments: %v", err)
 		}
 	} else {
 		// Initialize as empty object if no arguments provided
@@ -542,12 +542,15 @@ func runCallTool(cmd *cobra.Command, args []string) error {
 	// Get server configuration
 	serverConfig, exists := cfg.GetServer(serverName)
 	if !exists {
-		displayServerNotFoundError(serverName, cfg)
-		return nil
+		if humanOutput {
+			displayServerNotFoundError(serverName, cfg)
+			return fmt.Errorf("server '%s' not found in configuration", serverName)
+		}
+		return callError("server_not_found", "server '%s' not found in configuration", serverName)
 	}
 
 	if !serverConfig.IsEnabled() {
-		return fmt.Errorf("server '%s' is disabled", serverName)
+		return callError("server_disabled", "server '%s' is disabled", serverName)
 	}
 
 	// Create smart client that uses daemon when appropriate
@@ -556,7 +559,7 @@ func runCallTool(cmd *cobra.Command, args []string) error {
 	// Create client (will use daemon if persistent, direct connection otherwise)
 	mcpClient, err := smartClient.CreateClient(serverName, serverConfig)
 	if err != nil {
-		return fmt.Errorf("failed to create client: %w", err)
+		return callError("client_error", "failed to create client: %v", err)
 	}
 	defer func() { _ = mcpClient.Close() }()
 
@@ -564,11 +567,23 @@ func runCallTool(cmd *cobra.Command, args []string) error {
 	ctx := context.Background()
 	result, err := mcpClient.CallTool(ctx, toolName, arguments)
 	if err != nil {
-		return fmt.Errorf("failed to call tool: %w", err)
+		return callError("call_failed", "failed to call tool: %v", err)
 	}
 
-	// Handle result display with binary data detection
-	displayToolResult(result)
+	prepared, err := prepareToolResult(result, callOutFile, callOutDir)
+	if err != nil {
+		return callError("output_failed", "%v", err)
+	}
+
+	if humanOutput {
+		displayToolResult(prepared)
+	} else if err := writeToolResultJSON(os.Stdout, prepared); err != nil {
+		return fmt.Errorf("failed to encode result: %w", err)
+	}
+
+	if prepared.IsError {
+		return fmt.Errorf("tool '%s' returned an error result", toolName)
+	}
 	return nil
 }
 
@@ -643,6 +658,17 @@ func displayToolResult(result *mcp.ToolResult) {
 
 		// Handle content as a map (typical for MCP responses)
 		if contentMap, ok := content.(map[string]interface{}); ok {
+			if _, hasSaved := contentMap["savedTo"].(string); hasSaved {
+				displayBinaryContent(contentMap)
+				continue
+			}
+			if resource, ok := contentMap["resource"].(map[string]interface{}); ok {
+				if _, hasSaved := resource["savedTo"].(string); hasSaved {
+					displayBinaryContent(resource)
+					continue
+				}
+			}
+
 			// Check if this is binary data
 			if dataType, hasType := contentMap["type"].(string); hasType {
 				switch dataType {
@@ -707,6 +733,23 @@ func displayBinaryContent(content map[string]interface{}) {
 	data, hasData := content["data"].(string)
 	mimeType, hasMimeType := content["mimeType"].(string)
 
+	if savedTo, ok := content["savedTo"].(string); ok {
+		fmt.Printf("  Binary data saved:\n")
+		if hasMimeType {
+			fmt.Printf("    MIME type: %s\n", mimeType)
+		}
+		if size, ok := content["size"]; ok {
+			fmt.Printf("    Size: %v bytes\n", size)
+		}
+		fmt.Printf("    Saved to: %s\n", savedTo)
+		for key, value := range content {
+			if key != "data" && key != "blob" && key != "type" && key != "mimeType" && key != "savedTo" && key != "size" {
+				fmt.Printf("    %s: %v\n", key, value)
+			}
+		}
+		return
+	}
+
 	fmt.Printf("  Binary data detected:\n")
 	if hasMimeType {
 		fmt.Printf("    MIME type: %s\n", mimeType)
@@ -748,7 +791,7 @@ func displayBinaryContent(content map[string]interface{}) {
 		}
 	}
 
-	fmt.Printf("    💡 Tip: Use a file save option or script to extract binary data\n")
+	fmt.Printf("    💡 Tip: use --out <file> or --out-dir <dir> to save binary data\n")
 }
 
 // isBase64Image checks if a string appears to be base64-encoded image data

@@ -146,7 +146,7 @@ mcp-cli-ent create-config
 | `env` | object | `{}` | Environment variables for the process |
 | `headers` | object | `{}` | HTTP headers (HTTP servers only) |
 | `timeout` | int | `30` | Request timeout in seconds |
-| `persistent` | bool | `false` | Enable daemon-managed persistent sessions |
+| `persistent` | bool | `false` | Enable a daemon-managed persistent session for any server (reuses the process and handshake across `call` invocations) |
 | `protocolVersion` | string | `"auto"` | MCP protocol version: `"auto"` (detect), `"2026-07-28"` (modern), or a legacy date like `"2025-11-25"` |
 
 ### Session Configuration (Optional)
@@ -211,6 +211,8 @@ The example config includes:
 | `--timeout` | - | `30` | Request timeout in seconds |
 | `--refresh` | - | `false` | Force refresh tools cache |
 | `--clear-cache` | - | `false` | Clear tools cache (alias for `--refresh`) |
+| `--human` | - | `false` | Human-readable terminal output (default is JSON) |
+| `--search` | - | - | Filter tools by name or description (case-insensitive) |
 
 ### Commands
 
@@ -223,6 +225,8 @@ mcp-cli-ent list-tools [server]       # List tools (all or specific server)
 
 # Tool execution
 mcp-cli-ent call <server> <tool> [json-args] (or deprecated alias `call-tool`)
+mcp-cli-ent call <server> <tool> [json-args] --out <file>     # save one binary block
+mcp-cli-ent call <server> <tool> [json-args] --out-dir <dir>  # save all binary blocks
 
 # Configuration
 mcp-cli-ent create-config [filename]  # Create example config
@@ -247,6 +251,19 @@ mcp-cli-ent daemon logs               # Show daemon logs
 mcp-cli-ent daemon logs --tail 100    # Show last 100 log lines
 ```
 
+## Tool Call Output
+
+`call` prints JSON to stdout by default, untruncated: `content`, `structuredContent` (when the server returns it), and `isError` (always present). The exit code is non-zero when `isError` is true or the call fails. Errors in JSON mode use a structured envelope: `{"error": true, "error_code": "...", "error_description": "..."}`.
+
+Binary content blocks (`image`, `audio`, `binary`, or resource `blob`) stay inline as base64 by default. Use `--out <file>` for one block or `--out-dir <dir>` for many. Saved blocks replace `data`/`blob` with `savedTo` and `size` in the JSON. `--out-dir` writes `content-<index><ext>` files.
+
+```bash
+mcp-cli-ent call context7 query-docs '{"context7CompatibleLibraryID":"/org/project","query":"hooks"}' | jq -r '.content[0].text'
+mcp-cli-ent call chrome-devtools take_screenshot --out-dir /tmp/shots | jq -r '.content[0].savedTo'
+```
+
+Use `--human` for terminal display.
+
 ## Browser Automation
 
 Persistent browser automation (Chrome DevTools, Playwright) works automatically. Just call the tools:
@@ -256,7 +273,7 @@ mcp-cli-ent call chrome-devtools navigate_page '{"url": "https://example.com"}'
 mcp-cli-ent call chrome-devtools take_screenshot
 ```
 
-The daemon starts automatically when you use these tools.
+The daemon starts automatically when you use these tools. `persistent: true` works for any server, not only browsers: it keeps one daemon-managed session so each `call` does not spawn a new process or repeat the MCP handshake.
 
 ## Build from Source
 
@@ -266,7 +283,7 @@ cd mcp-cli-ent
 make build
 ```
 
-**Requirements:** Go 1.21+
+**Requirements:** Go 1.26+
 
 ### Build Commands
 

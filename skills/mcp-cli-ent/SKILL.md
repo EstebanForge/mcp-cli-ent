@@ -19,8 +19,11 @@ mcp-cli-ent list-tools context7
 # Search for a tool across all servers
 mcp-cli-ent --search "wiki"
 
-# Call a tool
+# Call a tool (JSON result on stdout)
 mcp-cli-ent call brave-search brave_web_search '{"query":"gemini models"}'
+
+# Save binary results to files instead of stdout
+mcp-cli-ent call chrome-devtools take_screenshot --out-dir ./shots
 
 # Human-readable terminal output (terse, 1 line per tool)
 mcp-cli-ent list-tools context7 --human
@@ -81,6 +84,27 @@ Returns full JSON with `name`, `description`, `params`, `call` per tool.
 ]
 ```
 
+### `call`: Tool Result Output
+
+`call` writes JSON to stdout by default, untruncated: `{"content": [...], "structuredContent": {...}, "isError": false}`. `isError` is always present. `structuredContent` appears when the server returns it. Text content is never truncated, and base64 content stays inline unless you pass an output flag.
+
+- Exit code is non-zero when `isError` is true or when the call fails (server missing, disabled, transport error, invalid arguments).
+- With `isError: true`, stdout still carries the full result JSON. Callers can parse stdout and check the exit code.
+- Failure errors in JSON mode use the structured envelope on stdout: `{"error": true, "error_code": "...", "error_description": "..."}`. Codes: `invalid_arguments`, `server_not_found`, `server_disabled`, `client_error`, `call_failed`, `output_failed`.
+- `--human` switches to the terse terminal display. Do not use it from scripts.
+- `--out <file>` writes one binary content block to that file. It fails if the result has zero or more than one binary block.
+- `--out-dir <dir>` writes every binary content block to `content-<index><ext>` in that directory. Blocks are saved as `content-1.png`, `content-2.jpg`, and so on.
+- With `--out` or `--out-dir`, each saved block replaces `data`/`blob` with `savedTo` and `size` in the JSON, so stdout never carries base64 payloads. Invalid base64 fails the call.
+- `--out` and `--out-dir` are mutually exclusive.
+
+```bash
+# Compose calls in bash: parse JSON, check exit code
+mcp-cli-ent call context7 query-docs '{"context7CompatibleLibraryID":"/org/project","query":"hooks"}' | jq -r '.content[0].text'
+
+# Save an image and read its path from JSON
+mcp-cli-ent call chrome-devtools take_screenshot --out-dir /tmp/shots | jq -r '.content[0].savedTo'
+```
+
 ### `--human`: Terminal Output
 
 Terse by default (1 line per tool). `--human --verbose` expands to 4-line format (name, desc, params, call).
@@ -109,6 +133,8 @@ Per-server fetch failures (a server skipped, refused to connect, or timed out) d
 | `--clear-cache` | Clear tools cache. |
 | `--config <path>` | Custom config file path. |
 | `--timeout <sec>` | Request timeout (default 30). |
+| `--out <file>` | `call` only: write a single binary content block to this file. |
+| `--out-dir <dir>` | `call` only: write all binary content blocks to this directory. |
 
 ## Protocol Era (Dual-Era 2026-07-28)
 
@@ -125,7 +151,7 @@ Each server speaks one of two MCP eras, auto-detected per server on first contac
 - [ ] Ensure integers, booleans, arrays are unquoted in JSON payload (`0`, `true`, `[]`).
 
 ### 2. Session Management
-For browser-based servers requiring persistent state (Chrome DevTools, Playwright):
+Set `"persistent": true` on any server in `mcp_servers.json` to keep one daemon-managed session across CLI invocations. This avoids a process spawn and MCP handshake per `call`, not only for browsers. Browser-based servers (Chrome DevTools, Playwright) also need it for stateful page sessions:
 - [ ] Check sessions: `mcp-cli-ent session list`
 - [ ] Start persistent session: `mcp-cli-ent session start <server-name>`
 - [ ] Call tool (auto-routed through session): `mcp-cli-ent call <server> <tool> '<args>'`
